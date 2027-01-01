@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: acycludb-postgres
+    environment:
+      POSTGRES_DB: streamdb
+      POSTGRES_USER: stream
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_demo_only}
+    ports:
+      - "127.0.0.1:15439:5432"
+    volumes:
+      - stream_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stream -d streamdb"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  stream_data:

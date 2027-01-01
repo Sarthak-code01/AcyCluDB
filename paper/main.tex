@@ -1,0 +1,335 @@
+\documentclass[sigconf,9pt]{acmart}
+
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{balance}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+
+%% Prevent any overfull hbox or column-gutter collision cleanly (zero margin tampering)
+\emergencystretch=1.5em
+
+%% Clean, publication-ready running headers (no trailing comma, no XXXXXXX/TBD placeholders)
+\setcopyright{none}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\acmConference[SIGMOD '27]{ACM SIGMOD 2027 Demonstrations Track}{June 2027}{Demonstrations Track}
+\acmBooktitle{Companion of the 2027 ACM SIGMOD International Conference on Management of Data (SIGMOD '27)}
+\acmYear{2027}
+
+%% Compact inline code macro (use \allowbreak inside long identifiers; never put spaces in \path)
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\definecolor{acyNavy}{HTML}{1B365D}
+\definecolor{acyTeal}{HTML}{0E7C7B}
+\definecolor{acyAmber}{HTML}{D97706}
+\definecolor{acyCoral}{HTML}{C0392B}
+\definecolor{acySlate}{HTML}{4A5568}
+\definecolor{acyBg}{HTML}{F4F7FA}
+
+\begin{document}
+
+\title{AcyCluDB: Learning-Augmented Acyclic Stream Buffering and MVCC-Aware In-Database Compaction}
+
+%% Symmetrical 3-over-2 ACM SIGMOD author grid (compact, zero touching, textbook layout)
+%% For SIGMOD CMT submission, uncomment each \orcid{...} line with your verified 16-digit ORCID from https://orcid.org
+\author{Harshit Sahu}
+%\orcid{0000-0000-0000-0000}
+\affiliation{%
+  \institution{IIT Ropar}
+  \city{Rupnagar}
+  \country{India}
+}
+\email{2024csb1203@iitrpr.ac.in}
+
+\author{Sarthak Keshaowar}
+%\orcid{0000-0000-0000-0000}
+\affiliation{%
+  \institution{IIT Ropar}
+  \city{Rupnagar}
+  \country{India}
+}
+\email{2024csb1215@iitrpr.ac.in}
+
+\author{Shradha Saha}
+%\orcid{0000-0000-0000-0000}
+\affiliation{%
+  \institution{IIT Ropar}
+  \city{Rupnagar}
+  \country{India}
+}
+\email{2024csb1156@iitrpr.ac.in}
+
+\author{Ved Bansal}
+%\orcid{0000-0000-0000-0000}
+\affiliation{%
+  \institution{IIT Ropar}
+  \city{Rupnagar}
+  \country{India}
+}
+\email{2024csb1168@iitrpr.ac.in}
+
+\author{Manish Kumar}
+%\orcid{0000-0000-0000-0000}
+\affiliation{%
+  \institution{IIT Ropar}
+  \city{Rupnagar}
+  \country{India}
+}
+\email{manishk@iitrpr.ac.in}
+
+\renewcommand{\shortauthors}{Sahu et al.}
+
+\begin{abstract}
+Continuous micro-clustering inside a transactional RDBMS suffers from two coupled bottlenecks: bursty multi-stream workloads cause severe buffer thrashing under cache-oblivious policies like LRU, while in-place SQL \code{UPDATE}/\code{DELETE} compaction triggers heavy PostgreSQL MVCC write amplification, dead-tuple bloat, and accuracy collapse under static merge budgets. We demonstrate \textbf{AcyCluDB}, an end-to-end PostgreSQL-backed streaming clustering engine uniting three mechanisms: (1)~\code{Learned-HALF} and \code{BUFFEREDHEAD}, learning-augmented acyclic queue buffers with head protection and worst-case competitive fallback; (2)~MVCC-aware \code{Partition-Swap} compaction guided by \code{AutoCompact-Bandit}, a label-free LinUCB budget controller; and (3)~\code{EvoGuard} lineage and Moment-Wasserstein drift attribution with \code{SIGKILL}-resilient ACID checkpointing. Across five-seed full-scale benchmarks on live PostgreSQL, \code{AcyCluDB} cuts buffer thrashing by 99.7--99.9\% versus LRU ($1.041\times$ competitive ratio under adversarial shifts), reduces compaction WAL by 81.0\% with zero dead tuples, boosts overlapping-cluster ARI by $+0.0873$, and recovers from live \code{SIGKILL} faults in $493.4\,\text{ms}$ with zero lost tuples.%
+%% Uncomment once your unlisted YouTube demo video is uploaded:
+% (Demo video: \url{https://youtu.be/YOUR_VIDEO_ID})
+\end{abstract}
+
+%% ACM CCS 2012 Concepts
+\begin{CCSXML}
+<ccs2012>
+ <concept>
+  <concept_id>10002951.10002952.10003190.10003192</concept_id>
+  <concept_desc>Information systems~Database management system engines</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10002951.10002952.10002953.10010820.10003208</concept_id>
+  <concept_desc>Information systems~Data streams</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10002951.10003227.10003351.10003444</concept_id>
+  <concept_desc>Information systems~Clustering</concept_desc>
+  <concept_significance>300</concept_significance>
+ </concept>
+</ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{Information systems~Database management system engines}
+\ccsdesc[500]{Information systems~Data streams}
+\ccsdesc[300]{Information systems~Clustering}
+
+\keywords{data streams, learning-augmented buffering, MVCC compaction, contextual bandits, micro-clustering, PostgreSQL, drift detection}
+
+\maketitle
+
+\section{Introduction and Motivation}
+\label{sec:intro}
+
+%% Placing Figure 1 here ensures LaTeX places it cleanly at the TOP of Page 2!
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  node distance=5mm and 6mm,
+  box/.style={draw=acyNavy, line width=0.8pt, rounded corners=3pt, fill=white, align=center, inner sep=4pt, minimum height=11mm},
+  accent/.style={draw=acyTeal, line width=0.9pt, rounded corners=3pt, fill=acyTeal!8, align=center, inner sep=4pt, minimum height=11mm},
+  warn/.style={draw=acyAmber, line width=0.9pt, rounded corners=3pt, fill=acyAmber!10, align=center, inner sep=4pt, minimum height=11mm},
+  pgbox/.style={draw=acyNavy, line width=0.9pt, rounded corners=3pt, fill=acyNavy!7, align=center, inner sep=4pt, minimum height=10.5mm},
+  arr/.style={-{Latex[length=2.1mm,width=1.5mm]}, line width=0.85pt, draw=acySlate},
+  darr/.style={-{Latex[length=2.1mm,width=1.5mm]}, line width=0.8pt, densely dashed, draw=acyCoral},
+  lbl/.style={font=\sffamily\scriptsize\bfseries, text=acyNavy}
+]
+
+% Stage 1: Multi-Stream Ingress
+\node[box, minimum width=23mm] (streams) {\textbf{Multi-Stream}\\\textbf{Ingress}\\{\scriptsize Bursty / Adversarial}\\{\scriptsize Seeds / KDD-99}};
+
+% Stage 2: Learning-Augmented Acyclic Buffer
+\node[accent, right=of streams, minimum width=33mm] (buf) {\textbf{Acyclic Buffer Manager}\\{\scriptsize \texttt{Learned-HALF} / \texttt{BUFFEREDHEAD}}\\{\scriptsize Protected \texttt{HEAD} + Predictor}\\{\scriptsize Competitive Fallback Guard}};
+
+% Stage 3: Welford Engine + Atomic Checkpoints
+\node[box, right=of buf, minimum width=30mm] (welford) {\textbf{Welford CF Engine}\\{\scriptsize Exact $(N,\mathrm{LS},\mathrm{SS})$ Updates}\\{\scriptsize \texttt{stream\_checkpoints} +}\\{\scriptsize \texttt{batch\_receipts} (ACID)}};
+
+% Stage 4: Inside PostgreSQL (Partitioned Store + Bandit + EvoGuard)
+\node[pgbox, right=8mm of welford, yshift=8.5mm, minimum width=37mm] (pgpart) {\textbf{Partitioned Bucket Store}\\{\scriptsize \texttt{micro\_clusters\_part} (per-bucket)}\\{\scriptsize Atomic \texttt{DETACH}/\texttt{ATTACH PARTITION}}};
+
+\node[warn, below=6mm of pgpart, minimum width=37mm] (bandit) {\textbf{AutoCompact-Bandit}\\{\scriptsize Label-Free LinUCB Context $x_t$}\\{\scriptsize Exact $\Delta\mathrm{SSE}$ Greedy Merge Plan}};
+
+\node[accent, right=6mm of pgpart, yshift=-8.5mm, minimum width=28mm] (evoguard) {\textbf{EvoGuard Radar}\\{\scriptsize SQL \texttt{GIN} Lineage Diff}\\{\scriptsize Moment-$W_1$ Drift}\\{\scriptsize Top-3 Attribution}};
+
+% Background grouping strictly around PostgreSQL components
+\begin{scope}[on background layer]
+  \node[draw=acyNavy!55, dashed, rounded corners=4pt, fill=acyBg, inner sep=5pt, fit=(pgpart)(bandit)(evoguard), label={[lbl]above:PostgreSQL Storage, MVCC Compaction \& Drift Layer}] (pggroup) {};
+\end{scope}
+
+% Stage 5: Live Web Cockpit (clearly outside PostgreSQL boundary)
+\node[box, draw=acyCoral, fill=acyCoral!6, right=7.5mm of evoguard, minimum width=27mm] (cockpit) {\textbf{Live Web Cockpit}\\{\scriptsize FastAPI + WebSocket}\\{\scriptsize 4 Live Telemetry Panels}\\{\scriptsize Time-Travel \& Chaos UI}};
+
+% Arrows
+\draw[arr] (streams) -- (buf);
+\draw[arr] (buf) -- (welford);
+\draw[arr] (welford.east) -- ++(3.5mm,0) |- (pgpart.west);
+\draw[arr] ([xshift=6mm]pgpart.south) -- ([xshift=6mm]bandit.north) node[midway, right, font=\sffamily\tiny, text=acySlate] {bucket stats};
+\draw[arr] ([xshift=-6mm]bandit.north) -- ([xshift=-6mm]pgpart.south) node[midway, left, font=\sffamily\tiny, text=acyAmber!85!black] {budget $k^*$};
+\draw[arr] (pgpart.east) -| ([xshift=-3mm]evoguard.west) -- (evoguard.west);
+\draw[arr] (bandit.east) -| ([xshift=-3mm]evoguard.west);
+\draw[arr] (evoguard.east) -- (cockpit.west);
+
+% Crash recovery & chaos feedback
+\draw[darr] (cockpit.south) -- ++(0,-10.5mm) -| (welford.south) node[pos=0.25, below, font=\sffamily\tiny\bfseries, text=acyCoral] {Chaos Controls (\texttt{SIGKILL}, Burst, Adversarial) \& Zero-Loss Checkpoint Replay};
+
+\end{tikzpicture}%
+}
+\caption{End-to-end architecture of \code{AcyCluDB}. Bursty multi-stream tuples traverse learning-augmented acyclic buffering into a Welford CF worker with ACID receipt checkpointing, PostgreSQL bucket-partitioned storage compacted via \code{AutoCompact-Bandit} + \code{Partition-Swap}, \code{EvoGuard} drift attribution, and the interactive FastAPI/WebSocket Mission-Control Cockpit.}
+\label{fig:arch}
+\end{figure*}
+
+Continuous analytics pipelines---spanning network intrusion telemetry, IoT sensors, and financial feeds---increasingly ingest bursty event streams directly into transactional relational engines such as PostgreSQL~\cite{cranor2003gigascope}. Two classic algorithmic lines address parts of this stack: online memory buffering for multiple FIFO queues~\cite{motwani2004buffering} and evolving stream micro-clustering via additive Cluster Feature (CF) vectors~\cite{zhang1996birch,aggarwal2003clustream}. Combining them inside a real Multi-Version Concurrency Control (MVCC) RDBMS exposes three coupled failure modes.
+
+First, \textbf{queue-head thrashing} cripples ingestion buffers. Cache-oblivious policies like LRU evict active \emph{head} pages of slower streams during bursts on a hot stream, forcing repeated spills and re-reads. Static buffer partitioning avoids cross-stream interference but suffers severe blowup ($2.10\times$ offline oracle cost under adversarial skew rotation). Even Motwani and Thomas's acyclic \code{HALF}~\cite{motwani2004buffering} cannot exploit predictable burst patterns without learning-augmented advice~\cite{mitzenmacher2022algorithms,lykouris2021competitive}.
+
+Second, \textbf{MVCC write amplification and rigid compaction budgets} degrade in-database CluStream maintenance. Compacting micro-clusters in place via SQL \code{UPDATE}/\code{DELETE} in PostgreSQL~\cite{postgres2026mvcc} writes new tuple versions per merge, accumulates thousands of dead tuples awaiting \code{VACUUM}, bloats indexes, and inflates Write-Ahead Log (WAL) volume. Meanwhile, static merge ratios (e.g., 90\% row reduction) work on separated clusters but collapse macro-clustering Adjusted Rand Index (ARI) when classes overlap or drift.
+
+Third, \textbf{explainable drift monitoring and crash consistency} are rarely co-engineered: operators need immediate root-cause attribution of cyber-attack waves while guaranteeing that abrupt worker crashes (\code{SIGKILL}) preserve exact CF conservation ($\sum N, \sum \mathrm{LS}, \sum \mathrm{SS}$) with zero tuple loss.
+
+We present \textbf{AcyCluDB}, an open-source PostgreSQL-backed streaming micro-clustering engine and live Mission-Control Cockpit contributing three co-designed mechanisms:
+\begin{enumerate}[leftmargin=*, topsep=2pt, itemsep=1.5pt]
+  \item \textbf{Learning-Augmented Acyclic Buffering (\S\ref{sec:buf}):} \code{BUFFEREDHEAD} and \code{Learned-HALF} pair head-slot protection with an online burst predictor and worst-case competitive fallback.
+  \item \textbf{MVCC \code{Partition-Swap} \& \code{AutoCompact-Bandit} (\S\ref{sec:mvcc}):} Atomic per-bucket \code{DETACH}/\code{ATTACH PARTITION} swaps eliminate dead tuples, while a label-free LinUCB bandit~\cite{li2010linucb} adapts merge budgets online via exact added-SSE distortion.
+  \item \textbf{\code{EvoGuard} Attribution \& \code{SIGKILL} Recovery (\S\ref{sec:evoguard}):} SQL \code{GIN}-indexed lineage diffs and Moment-Wasserstein feature attribution pair with atomic \code{stream\_\allowbreak checkpoints} and \code{batch\_\allowbreak receipts} recovery, verifiable live via cockpit chaos buttons.
+\end{enumerate}
+
+\section{System Architecture and Internals}
+\label{sec:arch}
+
+Figure~\ref{fig:arch} illustrates \code{AcyCluDB}'s architecture. Multi-stream tuples traverse the acyclic buffer manager (\code{buffers/}), update Welford CF summaries (\code{engine.py}), persist into PostgreSQL bucket partitions (\code{mvcc\_\allowbreak compaction.sql}), compact asynchronously via \code{Partition-Swap} under \code{AutoCompact-Bandit} (\code{mvcc\_\allowbreak compactor.py}, \code{bandit.py}), undergo drift attribution in \code{EvoGuard} (\code{evoguard.py}), and stream over WebSockets (\code{ui/app.py}) to a four-panel browser cockpit.
+
+\subsection{Learning-Augmented Acyclic Queueing}
+\label{sec:buf}
+
+Consider $m$ concurrent FIFO stream queues sharing a fixed $C$-frame memory buffer ($C=32$). Spilling and re-reading pages incurs asymmetric I/O cost plus latency spikes whenever active queue heads are evicted.
+
+\textbf{Protected-\code{HEAD} Invariant (\code{BUFFEREDHEAD}).}
+Classical \code{HALF}~\cite{motwani2004buffering} evicts the tail of the longest resident queue, achieving bounded worst-case competitiveness on acyclic access graphs. Yet rapid bursts on one queue can still push \code{HALF} to evict near another queue's consumption frontier. \code{BUFFEREDHEAD} (\code{buffered\_\allowbreak head.py}) enforces a strict \emph{protected-head invariant}: every active non-empty stream pins its next-to-consume head page in memory ($\text{head\_thrash}=0$), restricting evictions to interior/tail pages of over-allocated queues.
+
+\textbf{Burst Predictor \& Fallback (\code{Learned-HALF}).}
+Following learning-augmented algorithms~\cite{mitzenmacher2022algorithms,lykouris2021competitive}, \code{Learned-HALF} (\code{learned\_\allowbreak half.py}) adds a per-stream EWMA burst-rate predictor that proactively trims tail pages of queues whose predicted drain horizon exceeds the burst window. To preserve worst-case robustness under adversarial shifts, a concurrent shadow \code{BUFFEREDHEAD} monitor tracks empirical cost ratios; whenever the learned policy breaches the safety envelope, it automatically triggers a competitive fallback switch to the deterministic acyclic guard.
+
+%% Placing Figure 2 here ensures LaTeX places it cleanly at the TOP of Page 3!
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/fig_buffer_race.pdf}\\[4pt]
+\includegraphics[width=0.90\textwidth]{figures/fig_mvcc_bandit.pdf}
+\caption{Top (Exp.~1): Empirical competitive ratio and cumulative thrashing across 60,000-step bursty and adversarial-shift streams ($C=32$). \code{Learned-HALF} cuts thrashing by 99.7--99.9\% vs.\ LRU while holding $1.041\times$--$1.045\times$ of offline oracle cost. Bottom (Exp.~2 \& 3): Live PostgreSQL MVCC compaction forensics (100k tuples, 80 buckets) and \code{AutoCompact-Bandit} macro-clustering ARI across six workloads.}
+\label{fig:eval}
+\end{figure*}
+
+\subsection{MVCC Partition-Swap and AutoCompact-Bandit}
+\label{sec:mvcc}
+
+Each micro-cluster $c_i$ maintains exact Welford-updated~\cite{welford1962note} additive CF statistics $(n_i, \mathrm{LS}_i, \mathrm{SS}_i)$ with centroid $\mu_i = \mathrm{LS}_i / n_i$ and lineage array \code{member\_\allowbreak ids}. Merging $c_1, c_2$ preserves CF additivity ($n_{12}=n_1+n_2$, $\mathrm{LS}_{12}=\mathrm{LS}_1+\mathrm{LS}_2$, $\mathrm{SS}_{12}=\mathrm{SS}_1+\mathrm{SS}_2$) while increasing within-cluster SSE by the exact closed-form Ward penalty (exposed natively in SQL via \code{mc\_\allowbreak merge\_\allowbreak delta\_\allowbreak sse}):
+\begin{equation}
+  \Delta\mathrm{SSE}(c_1, c_2) = \frac{n_1 n_2}{n_1 + n_2} \left\| \mu_1 - \mu_2 \right\|_2^2 .
+  \label{eq:delta_sse}
+\end{equation}
+
+\textbf{In-Place MVCC Bloat vs.\ Atomic \code{Partition-Swap}.}
+PostgreSQL MVCC stamps updated/deleted tuples with visibility metadata (\code{xmax}) rather than overwriting in place~\cite{postgres2026mvcc}. Compacting micro-clusters via SQL \code{UPDATE}/\code{DELETE} on an unpartitioned table (\code{micro\_\allowbreak clusters\_\allowbreak inplace}, \code{FF=100}) triggers full-page WAL writes, non-HOT index churn, and thousands of dead tuples awaiting autovacuum; lowering \code{fillfactor=65} (\code{micro\_\allowbreak clusters\_\allowbreak hot}) enables Heap-Only Tuple (HOT) updates but still leaves dead-tuple overhead. Instead, \code{AcyCluDB} partitions \code{micro\_\allowbreak clusters\_\allowbreak part} by \code{bucket\_id} (via \code{ensure\_\allowbreak mc\_\allowbreak bucket\_\allowbreak partition}). To compact bucket $b$ to budget $k^*$, \code{mvcc\_\allowbreak compactor.py} computes the greedy minimum-$\Delta\mathrm{SSE}$ merge plan, bulk-loads compacted rows into a fresh staging table, and atomically executes \code{DETACH PARTITION}, \code{ATTACH PARTITION}, and \code{DROP TABLE} in one transaction. Unlinking the detached partition file avoids row tombstones, yielding \textbf{zero dead tuples} and $0.0$ CF error.
+
+\textbf{Label-Free \code{AutoCompact-Bandit}.}
+Inspired by self-driving DBMS control~\cite{pavlo2017selfdriving}, \code{AutoCompact-Bandit} (\code{bandit.py}) selects per-bucket retention arms $a \in \mathcal{A}$ via disjoint LinUCB~\cite{li2010linucb} using a 6D label-free context vector $x_t$ computed purely from PostgreSQL bucket stats (normalized cluster count, mean inter-centroid distance, nearest-neighbor overlap ratio, radius dispersion, inter-bucket drift, and partition bytes):
+\begin{align}
+  a_t &= \arg\max_{a \in \mathcal{A}} \left( \hat{\theta}_a^\top x_t + \alpha \sqrt{x_t^\top A_a^{-1} x_t} \right), \label{eq:linucb} \\
+  r_t &= w_c \cdot \text{RowRed}_t - w_s \cdot \frac{\Delta\mathrm{SSE}_t}{\mathrm{SSE}_t + \epsilon} - w_w \cdot \text{Cost}_t . \label{eq:reward}
+\end{align}
+Logged in \code{bandit\_\allowbreak decisions}, steep relative $\Delta\mathrm{SSE}_t/\mathrm{SSE}_t$ penalties cause LinUCB to relax compaction automatically on overlapping clusters without ever seeing ground-truth labels.
+
+\subsection{EvoGuard and Coordinated Crash Recovery}
+\label{sec:evoguard}
+
+\textbf{SQL \code{GIN} Lineage Diff \& Moment-Wasserstein Drift.}
+Between snapshots $(t_1, t_2)$, \code{EvoGuard} (\code{evoguard.py}) runs an in-database set diff over \code{GIN}-indexed \code{member\_\allowbreak ids} arrays to classify newly spawned ($\mathcal{M}^{\text{added}}$), retired ($\mathcal{M}^{\text{deleted}}$), and persistent ($\mathcal{M}^{\text{retained}}$) clusters. Concurrently, it computes closed-form 1D Moment-Wasserstein ($W_1$)~\cite{villani2009optimal} shifts per feature from stored CF moments $(\mu_j, \sigma_j)$---avoiding raw-point scans---against an adaptive rolling threshold, logging alerts in \code{evoguard\_\allowbreak alerts} with top-3 root-cause features.
+
+\textbf{\code{SIGKILL}-Resilient ACID Checkpointing.}
+In \code{worker.py} and \code{worker\_\allowbreak proc.py}, each micro-batch executes inside one PostgreSQL transaction that (i)~inserts its deterministic idempotency key into \code{batch\_\allowbreak receipts} (PK-guarded), (ii)~applies CF updates, and (iii)~advances \code{stream\_\allowbreak checkpoints}. On an abrupt \code{SIGKILL}, uncommitted writes roll back; upon respawn, replay resumes from \code{stream\_\allowbreak checkpoints} and skips already-committed keys via \code{batch\_\allowbreak receipts}, guaranteeing zero lost tuples and exact CF invariants ($\Delta N = 0$, $\|\Delta \mathrm{LS}\|_2 = 0$, $\|\Delta \mathrm{SS}\|_2 = 0$).
+
+\section{Experimental Highlights}
+\label{sec:eval}
+
+We evaluate \code{AcyCluDB} via \code{sigmod\_\allowbreak eval.py} (\code{--scale full}) across 5 seeds on live PostgreSQL (total runtime $36.56\,\text{s}$). All plots and Table~\ref{tab:summary} report exact 5-seed means/stds from \code{results/\allowbreak sigmod\_\allowbreak eval/\allowbreak summary.json}.
+
+%% Placing Table 1 here ensures LaTeX places it cleanly at the TOP of Page 4!
+\begin{table*}[t]
+\centering
+\caption{Five-seed full-scale benchmark summary on live PostgreSQL (\code{results/sigmod\_eval/summary.json}). Best per group in \textbf{bold}.}
+\label{tab:summary}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrr|lrrrr@{}}
+\toprule
+\multicolumn{5}{c|}{\textbf{(A) Buffer Showdown ($T=60\text{k}$, $C=32$; Norm. / Adv. Shift)}} &
+\multicolumn{5}{c}{\textbf{(B) Live PostgreSQL MVCC Forensics ($100\text{k}$ tuples, 80 buckets)}} \\
+\cmidrule(r){1-5}\cmidrule(l){6-10}
+Policy & \multicolumn{2}{c}{Thrash Count} & \multicolumn{2}{c|}{Emp. Comp. Ratio} &
+Strategy & WAL (MB) & Dead Tup. & Tput (k/s) & Lat. (ms) \\
+\midrule
+LRU              & 1881.6 &  3904.0 & 1.239 & 1.429 & In-Place (FF=100)       & 56.79 & 12224.6 & 14.19 & 139.28 \\
+Static-Partition &  399.6 & 11277.0 & 1.094 & 2.096 & In-Place HOT (FF=65)    & 30.66 &  3393.0 & 19.44 &  80.67 \\
+HALF             &  523.0 &  1851.4 & 1.102 & 1.221 & \textbf{Partition-Swap} & \textbf{10.79} & \textbf{0.0} & \textbf{28.77} & \textbf{38.59} \\
+BUFFEREDHEAD     &  279.0 &  1275.0 & 1.075 & 1.163 & AutoCompact-Bandit      & 11.42 &    35.8 & 27.79 &  46.12 \\
+\textbf{Learned-HALF} & \textbf{2.2} & \textbf{13.4} & \textbf{1.045} & \textbf{1.041} & \multicolumn{5}{l}{\scriptsize\textit{All MVCC strategies achieve $0.0$ CF conservation error; HOT ratio: 4.4\% $\to$ 100\%.}} \\
+\bottomrule
+\end{tabular}}\\[3pt]
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc|lr@{}}
+\toprule
+\multicolumn{7}{c|}{\textbf{(C) Clustering Quality Across 6 Workloads (3,600 pts each)}} &
+\multicolumn{2}{c}{\textbf{(D) EvoGuard \& \code{SIGKILL} Reliability}} \\
+\cmidrule(r){1-7}\cmidrule(l){8-9}
+Metric & Separated & Overlap & Drift & Outliers & Seeds & KDD-99 & Reliability Metric & Measured \\
+\midrule
+Static ARI (Row Red.\%)  & 0.999 (90.9\%) & 0.544 (88.6\%) & 0.988 (90.5\%) & 0.861 (80.9\%) & 0.963 (86.4\%) & 1.000 (90.9\%) & EvoGuard KDD-99 F1 / Lat. & \textbf{1.00 / 0 bkts} \\
+\textbf{Bandit ARI} (Row Red.\%) & \textbf{0.999} (72.7\%) & \textbf{0.631} (60.9\%) & \textbf{0.988} (68.2\%) & \textbf{0.864} (68.2\%) & \textbf{0.965} (57.3\%) & \textbf{1.000} (72.7\%) & Top-3 Feature Attribution & \textbf{100.0\%} \\
+$\Delta\text{ARI}$ (Bandit $-$ Static) & $+0.0000$ & $\mathbf{+0.0873}$ & $+0.0000$ & $+0.0035$ & $+0.0019$ & $+0.0000$ & \code{SIGKILL} Recov. / Loss & \textbf{493.4\,ms / 0} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\textbf{Buffer Showdown (Exp.~1).}
+Across 60,000 steps ($C=32$, Figure~\ref{fig:eval} top, Table~\ref{tab:summary}(A)), \code{LRU} incurs $1{,}881.6 \pm 23.8$ thrash events in normal bursty streams ($1.239\times$ oracle) and $3{,}904.0 \pm 75.2$ under adversarial shifts ($1.429\times$), while \code{Static-Partition} collapses under skew rotation ($11{,}277.0$ thrashes, $2.096\times$). \code{BUFFEREDHEAD} halves thrashing versus \code{HALF} ($279.0$ vs.\ $523.0$ normal; $1{,}275.0$ vs.\ $1{,}851.4$ adversarial). \code{Learned-HALF} cuts thrashing to $2.2 \pm 2.7$ (normal, \textbf{99.9\%} vs.\ LRU) and $13.4 \pm 1.2$ (adversarial, \textbf{99.7\%} vs.\ LRU), holding $1.045\times$/$1.041\times$ competitive ratios with $1.0$ fallback activation per shift.
+
+\textbf{PostgreSQL MVCC Forensics (Exp.~2).}
+On 100,000 tuples across 80 buckets (Figure~\ref{fig:eval} bottom-left, Table~\ref{tab:summary}(B)), \code{In-Place (FF=100)} generates $56.79 \pm 1.71\,\text{MB}$ WAL, $12{,}224.6 \pm 165.3$ dead tuples, $21{,}650.8\,\text{KB}$ table+index footprint, $4.4\%$ HOT updates, and $14.19\text{k pts/s}$ ($139.28\,\text{ms}$ compaction latency). \code{In-Place HOT (FF=65)} lifts HOT updates to $77.7\%$ ($30.66\,\text{MB}$ WAL) but still leaves $3{,}393.0$ dead tuples. \code{Partition-Swap} cuts WAL by \textbf{81.0\%} ($10.79 \pm 0.46\,\text{MB}$), eliminates dead tuples (\textbf{0.0}), shrinks size by $64.9\%$ ($7{,}608.4\,\text{KB}$), reduces \code{EXPLAIN} shared reads by $90.7\%$ ($1{,}591.4 \to 148.0$), and doubles throughput to $28.77\text{k pts/s}$ ($38.59\,\text{ms}$ latency). \code{AutoCompact-Bandit} preserves this efficiency ($11.42\,\text{MB}$ WAL, $35.8$ dead tuples, $27.79\text{k pts/s}$).
+
+\textbf{Adaptive Quality \& Reliability (Exp.~3--4).}
+Across six 3,600-point workloads including UCI \code{Seeds}~\cite{charytanowicz2010seeds} and \code{KDD-99}~\cite{stolfo2000kdd99} (Figure~\ref{fig:eval} bottom-right, Table~\ref{tab:summary}(C)), static compaction degrades \code{Overlap} ARI to $0.544 \pm 0.082$; label-free \code{AutoCompact-Bandit} relaxes row reduction ($88.6\% \to 60.9\%$) to recover \textbf{$+0.0873$ ARI} ($0.631 \pm 0.024$, $3.4\times$ lower variance) and achieves top ARI on \code{Seeds} ($0.9648$ at $57.3\%$ reduction) and \code{Outliers} ($+0.0035$). On a 96-bucket KDD-99 stream (400 pts/bucket) with \code{neptune} ($W_1\!\approx\!7.45$), \code{smurf} ($6.98$), and \code{portsweep} ($5.27$) waves vs.\ $0.10$ baseline (threshold $\approx 0.80$), \code{EvoGuard} achieves \textbf{1.00 F1}, \textbf{0-bucket latency}, and \textbf{100\% top-3 attribution} (Table~\ref{tab:summary}(D)). Across 5 live \code{SIGKILL} trials, recovery averages $493.37 \pm 23.67\,\text{ms}$ with \textbf{0 lost tuples} and $0.0$ CF error.
+
+\section{Demonstration Scenarios}
+\label{sec:demo}
+
+Running live on a single laptop (PostgreSQL + FastAPI/WebSocket cockpit at \code{http://localhost:8080}), our demo directly addresses SIGMOD's three evaluation criteria:
+\begin{itemize}[leftmargin=*, topsep=2pt, itemsep=1pt]
+  \item \textbf{What attendees see:} Four synchronized telemetry panels---(1)~Buffer Pool Race, (2)~Live PostgreSQL MVCC Forensic Gauge \& LinUCB arm bars, (3)~\code{EvoGuard} Drift/Lineage Radar with pyramidal time-travel slider, and (4)~ACID Checkpoint \& CF Conservation Monitor.
+  \item \textbf{How attendees interact:} Direct control via three \emph{Chaos Buttons} (\code{Inject Burst}, \code{Adversarial Shift}, \code{Send SIGKILL}), live policy/strategy selectors, and the time-travel horizon slider (\code{/api/\allowbreak time\_\allowbreak travel}).
+  \item \textbf{Motivating script:} An ``operator under fire'' walkthrough progressing from bursty ingestion to MVCC bloat remediation, cyber-attack forensics, and mid-transaction worker crashes.
+\end{itemize}
+
+\textbf{Scenario 1: Breaking the Buffer.}
+Attendees click \code{Inject Burst} and \code{Adversarial Shift} in Panel~1, watching \code{LRU} thrash violently and \code{Static-Partition} stall upon skew rotation while \code{BUFFEREDHEAD} pins queue heads and \code{Learned-HALF} flashes its live competitive fallback badge.
+
+\textbf{Scenario 2: Taming PostgreSQL MVCC Bloat Live.}
+Toggling Panel~2 from \code{In-Place (FF=100)} to \code{HOT (FF=65)}, \code{Partition-Swap}, and \code{AutoCompact-Bandit} shows live \code{n\_dead\_tup} (from \code{pg\_\allowbreak stat\_\allowbreak user\_\allowbreak tables}) plummet from thousands to \code{0}, while switching to \code{Overlap}/\code{Seeds} reveals LinUCB shifting probability mass toward gentler retention budgets.
+
+\textbf{Scenario 3: Cyber-Attack Evolution Radar.}
+On the KDD-99 stream, Panel~3's $W_1$ curve jumps from $0.10$ to $>7.0$ on the exact attack bucket. Clicking an alert reveals the SQL \code{GIN} lineage split ($\mathcal{M}^{\text{added}}, \mathcal{M}^{\text{deleted}}, \mathcal{M}^{\text{retained}}$) and top-3 root-cause features (\code{serror\_\allowbreak rate}, \code{count}, \code{duration}), before scrubbing the time-travel slider across $[b_{\text{start}}, b_{\text{end}}]$ to reconstruct historical macro-clusters via CF subtraction.
+
+\textbf{Scenario 4: Pulling the Plug (Live \code{SIGKILL} Recovery).}
+Pressing the red \code{Send SIGKILL} button kills the worker mid-batch (\code{os.kill(pid, SIGKILL)}). Panel~4 logs the death, automatic $\approx 0.5\,\text{s}$ respawn, idempotent skips against \code{batch\_\allowbreak receipts}, and a live audit confirming \code{0} lost tuples and exact $0.0$ CF conservation error.
+
+\begin{acks}
+We thank the Department of Computer Science and Engineering, Indian Institute of Technology Ropar, for compute and guidance. Source code and benchmarks are packaged in the \code{AcyCluDB} artifact.
+\end{acks}
+
+\balance
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

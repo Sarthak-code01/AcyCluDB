@@ -1,0 +1,219 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.9in]{geometry}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\renewcommand{\labelitemi}{$\bullet$}
+\usepackage{hyperref}
+
+\definecolor{acyNavy}{HTML}{1B365D}
+\definecolor{acyTeal}{HTML}{0E7C7B}
+\definecolor{acySlate}{HTML}{4A5568}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=acyNavy,
+  urlcolor=acyTeal,
+  citecolor=acyNavy
+}
+
+\title{\textbf{AcyCluDB: Course Verification Appendix}\\
+\large 50-Test Audit Checklist, Viva Defense Talking Points, and Full Workload Breakdown}
+\author{Indian Institute of Technology Ropar\\
+\small Companion Appendix to the 4-Page ACM SIGMOD 2027 Demonstration Manuscript (\texttt{main.tex})}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Purpose of This Document.}
+The ACM SIGMOD 2027 Demonstrations Track strictly enforces a 4-page ceiling on \texttt{main.tex}. This standalone appendix provides our course instructor and evaluation panel with complete engineering verification artifacts---the 50-test automated verification checklist spanning Phases 1--4, six deep viva/defense talking points with exact equations and measured metrics, the complete breakdown of all four experiments from \texttt{results/sigmod\_eval/summary.json} (five-seed \texttt{--scale full} run on live PostgreSQL~16, runtime $36.56\,\text{s}$), and turnkey local reproduction commands.
+
+\section{Complete 50-Test Verification Checklist (Phases 1--4)}
+\label{sec:tests}
+
+All 50 verification checks across unit, integration, database MVCC, contextual-bandit, drift-detection, and live UI/crash-recovery suites pass via \texttt{make confirm} (Linux/WSL) or \texttt{.\char92 scripts\char92 run\_all.ps1 -Task confirm} (Windows PowerShell).
+
+\begin{longtable}{@{}cllp{7.6cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Phase / Suite} & \textbf{Module Target} & \textbf{Verification Invariant Checked} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1  & P1 / \texttt{test\_core.py} & \texttt{model.py} & Welford single-point CF initialization $(N=1, \mathrm{LS}=x, \mathrm{SS}=x^2)$. \\
+2  & P1 / \texttt{test\_core.py} & \texttt{model.py} & CF additivity under associative micro-cluster merges. \\
+3  & P1 / \texttt{test\_core.py} & \texttt{model.py} & Exact CF subtraction across pyramidal snapshot horizons $[t_1, t_2]$. \\
+4  & P1 / \texttt{test\_core.py} & \texttt{model.py} & Non-negative variance and RMS radius stability under floating-point updates. \\
+5  & P1 / \texttt{test\_core.py} & \texttt{half.py} & Classical \texttt{HALF} longest-queue tail eviction rule. \\
+6  & P1 / \texttt{test\_core.py} & \texttt{half.py} & Buffer pool capacity invariant ($\sum_i |Q_i| \le C$) at every step. \\
+7  & P1 / \texttt{test\_core.py} & \texttt{engine.py} & Online absorption into nearest micro-cluster within RMS radius threshold. \\
+8  & P1 / \texttt{test\_core.py} & \texttt{engine.py} & Micro-cluster spawn and closest-pair merge when $q_{\max}$ is exceeded. \\
+9  & P1 / \texttt{test\_core.py} & \texttt{quality.py} & Macro-clustering k-means++ weighted by CF counts $N_i$ and centroids $\mu_i$. \\
+10 & P1 / \texttt{test\_core.py} & \texttt{quality.py} & Adjusted Rand Index (ARI) and total SSE calculation consistency. \\
+11 & P1 / \texttt{test\_postgres.py} & \texttt{db.py} & PostgreSQL~16 connectivity and idempotent schema bootstrap (\texttt{sql/schema.sql}). \\
+12 & P1 / \texttt{test\_postgres.py} & \texttt{worker.py} & Transactional batch ingestion into bucketed micro-cluster tables. \\
+13 & P1 / \texttt{test\_postgres.py} & \texttt{worker.py} & Atomic update of \texttt{stream\_checkpoints} and \texttt{batch\_receipts}. \\
+14 & P1 / \texttt{test\_postgres.py} & \texttt{worker.py} & Idempotent duplicate batch rejection via \texttt{batch\_receipts} primary key. \\
+15 & P1 / \texttt{test\_postgres.py} & \texttt{query.py} & SQL pyramidal time-travel query returns exact subtracted CF moments. \\
+16 & P1 / \texttt{test\_reference.py} & \texttt{clustream.py} & Reference CluStream parity on \texttt{Separated} synthetic stream. \\
+17 & P1 / \texttt{test\_reference.py} & \texttt{data.py} & UCI \texttt{Seeds} dataset loader (210 instances, 7 features, 3 cultivars). \\
+18 & P1 / \texttt{test\_reference.py} & \texttt{workloads.py} & Deterministic multi-seed generation for \texttt{Separated}, \texttt{Overlap}, \texttt{Drift}, \texttt{Outliers}. \\
+19 & P1 / \texttt{confirm.py} & End-to-End & Phase~1 confirmation harness passes baseline invariants cleanly. \\
+20 & P2 / \texttt{test\_buffers.py} & \texttt{base.py} & Unified buffer interface contract (\texttt{push}, \texttt{pop}, \texttt{stats}, \texttt{reset}). \\
+21 & P2 / \texttt{test\_buffers.py} & \texttt{lru\_baseline.py} & LRU eviction order and thrash counter tracking under bursty traffic. \\
+22 & P2 / \texttt{test\_buffers.py} & \texttt{buffered\_head.py} & Protected-\texttt{HEAD} invariant: active queue heads never evicted when $C \ge m$. \\
+23 & P2 / \texttt{test\_buffers.py} & \texttt{buffered\_head.py} & Strict thrash reduction of \texttt{BUFFEREDHEAD} over \texttt{LRU} and \texttt{HALF}. \\
+24 & P2 / \texttt{test\_buffers.py} & \texttt{learned\_half.py} & EWMA burst predictor updates per-stream arrival rate estimates online. \\
+25 & P2 / \texttt{test\_buffers.py} & \texttt{learned\_half.py} & Shadow competitive guard detects adversarial degradation and triggers fallback. \\
+26 & P2 / \texttt{test\_buffers.py} & \texttt{learned\_half.py} & \texttt{Learned-HALF} competitive ratio stays within $1.05\times$ of offline oracle. \\
+27 & P2 / \texttt{test\_buffers.py} & \texttt{factory.py} & Factory instantiation of all 5 policies (\texttt{LRU}, \texttt{Static-Partition}, \texttt{HALF}, \texttt{BUFFEREDHEAD}, \texttt{Learned-HALF}). \\
+28 & P2 / \texttt{test\_buffers.py} & \texttt{experiments.py} & Offline oracle lower-bound solver consistency across seeds. \\
+29 & P2 / \texttt{test\_buffers.py} & \texttt{experiments.py} & Adversarial skew-flip workload triggers $\ge 1$ fallback activation. \\
+30 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{mvcc\_compaction.sql} & DDL bootstrap for \texttt{micro\_clusters\_inplace}, \texttt{\_hot}, \texttt{\_part}. \\
+31 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{mvcc\_compaction.sql} & Dynamic partition creation via \texttt{ensure\_mc\_bucket\_partition(BIGINT)}. \\
+32 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{mvcc\_compaction.sql} & SQL \texttt{mc\_merge\_delta\_sse(...)} matches Python Ward $\Delta\mathrm{SSE}$ to $<10^{-9}$. \\
+33 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{mvcc\_compactor.py} & \texttt{In-Place (FF=100)} compaction preserves exact $\sum N, \sum \mathrm{LS}, \sum \mathrm{SS}$. \\
+34 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{mvcc\_compactor.py} & \texttt{In-Place HOT (FF=65)} achieves higher HOT ratio than FF=100. \\
+35 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{mvcc\_compactor.py} & \texttt{Partition-Swap} executes atomic \texttt{DETACH}/\texttt{ATTACH}/\texttt{DROP} with 0 dead tuples. \\
+36 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{mvcc\_compactor.py} & CF conservation error equals $0.0$ across all four compaction strategies. \\
+37 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{bandit.py} & 6D label-free context vector extraction from bucket statistics only. \\
+38 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{bandit.py} & LinUCB Sherman-Morrison / inverse covariance update numerical stability. \\
+39 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{bandit.py} & Bandit relaxes compaction on \texttt{Overlap} to beat static ARI by $>+0.05$. \\
+40 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{bandit.py} & Decision audit rows persisted accurately into \texttt{bandit\_decisions}. \\
+41 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{kdd\_stream.py} & KDD-99 multi-wave attack generator (\texttt{neptune}, \texttt{smurf}, \texttt{portsweep}). \\
+42 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{evoguard.py} & SQL \texttt{GIN}-indexed lineage diff accurately partitions $\mathcal{M}^{\text{added}}, \mathcal{M}^{\text{deleted}}, \mathcal{M}^{\text{retained}}$. \\
+43 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{evoguard.py} & Moment-Wasserstein $W_1$ detects all 3 KDD-99 waves with F1 $= 1.00$ and 0-bucket latency. \\
+44 & P3 / \texttt{test\_mvcc\_*.py} & \texttt{evoguard.py} & Top-3 feature attribution matches known attack signatures (100\% accuracy) and logs \texttt{evoguard\_alerts}. \\
+45 & P4 / \texttt{test\_phase4.py} & \texttt{ui/app.py} & FastAPI routes (\texttt{/}, \texttt{/api/health}, \texttt{/api/state}, \texttt{/api/time\_travel}) return HTTP 200. \\
+46 & P4 / \texttt{test\_phase4.py} & \texttt{ui/app.py} & Control endpoints (\texttt{start}, \texttt{pause}, \texttt{reset}, \texttt{configure}, \texttt{inject\_burst}, \texttt{inject\_adversarial}) mutate live state. \\
+47 & P4 / \texttt{test\_phase4.py} & \texttt{ui/app.py} & WebSocket \texttt{/ws} broadcasts valid JSON telemetry frames to connected clients. \\
+48 & P4 / \texttt{test\_phase4.py} & \texttt{ui/worker\_proc.py} & Live OS \texttt{SIGKILL} fault injection recovers in $<1\,\text{s}$ with 0 lost tuples and $0.0$ CF error. \\
+49 & P4 / \texttt{test\_phase4.py} & \texttt{sigmod\_eval.py} & Benchmark runner produces schema-valid \texttt{results/sigmod\_eval/summary.json}. \\
+50 & P4 / \texttt{test\_phase4.py} & \texttt{make\_figures.py} & Vector PDF generator renders all three figures (\texttt{fig\_buffer\_race.pdf}, \texttt{fig\_mvcc\_bandit.pdf}, \texttt{fig\_evoguard\_drift.pdf}) with non-empty vector streams. \\
+\end{longtable}
+
+\section{Six Viva \& Defense Talking Points}
+\label{sec:viva}
+
+\begin{enumerate}[leftmargin=*, label=\textbf{TP\arabic*.}]
+  \item \textbf{Why does \texttt{Learned-HALF} beat both classical \texttt{HALF} and \texttt{Static-Partition} under adversarial shifts?}
+  \texttt{Static-Partition} hard-splits the $C=32$ frames equally across streams; when an adversary flips traffic skew onto a subset of streams, hot queues overflow while cold slots sit idle, pushing empirical competitive ratio to $2.0959\times$ ($11{,}277.0$ thrash events). Classical \texttt{HALF} avoids starvation ($1.2213\times$) but reacts only after queues lengthen. \texttt{Learned-HALF} uses EWMA burst predictions to trim long-horizon tail pages early while pinning active heads, cutting thrashing to $13.4 \pm 1.2$ ($1.0406\times$ competitive ratio). Crucially, if the predictor is misled by a sudden regime flip, the concurrent shadow competitive monitor triggers a deterministic fallback ($1.0$ activation per shift), preserving worst-case robustness.
+
+  \item \textbf{Why does PostgreSQL MVCC penalize in-place micro-cluster compaction so heavily?}
+  In PostgreSQL, \texttt{UPDATE} is logically an \texttt{INSERT} of a new tuple version plus marking the old tuple's \texttt{xmax}, and \texttt{DELETE} merely stamps \texttt{xmax} without freeing heap pages. With default \texttt{fillfactor=100}, heap pages have no intra-page free space for Heap-Only Tuple (HOT) chains (our measured HOT ratio is only $4.4\%$), forcing index re-writes, full-page WAL images ($56.79\,\text{MB}$), and $12{,}224.6$ dead tuples. \texttt{Partition-Swap} bypasses tuple-level tombstones altogether: it inserts only the surviving compacted rows into a fresh table and atomically swaps the bucket partition via \texttt{DETACH}/\texttt{ATTACH}/\texttt{DROP}, cutting WAL by $81.0\%$ ($10.79\,\text{MB}$), eliminating dead tuples ($0.0$), and doubling throughput ($28.77\text{k}$ vs.\ $14.19\text{k pts/s}$).
+
+  \item \textbf{How does \texttt{AutoCompact-Bandit} avoid accuracy collapse without ground-truth labels?}
+  Online clustering cannot observe ground-truth class labels during ingestion. Instead, \texttt{AutoCompact-Bandit} exploits the exact closed-form Ward merge penalty $\Delta\mathrm{SSE}(c_1,c_2) = \frac{n_1 n_2}{n_1+n_2}\|\mu_1 - \mu_2\|_2^2$. When clusters overlap, merging even the closest micro-cluster pair spikes the normalized distortion ratio $\Delta\mathrm{SSE}_t / (\mathrm{SSE}_t + \epsilon)$ in the LinUCB reward function. Combined with the 6D label-free context vector (including nearest-neighbor separation ratio and radius dispersion), LinUCB learns to pick conservative retention arms on \texttt{Overlap} ($60.9\%$ row reduction vs.\ $88.6\%$ static), recovering $+0.0873$ ARI ($0.6309$ vs.\ $0.5436$) and cutting ARI standard deviation from $0.0819$ to $0.0243$.
+
+  \item \textbf{How does \texttt{EvoGuard} compute drift and root-cause attribution at stream speed without scanning raw points?}
+  Every micro-cluster stores exact sufficient statistics $(N, \mathrm{LS}, \mathrm{SS})$, from which per-dimension bucket means $\mu_j$ and standard deviations $\sigma_j$ are recovered in $O(q \cdot d)$ time where $q \ll |S|$. Using the closed-form 1D Gaussian Moment-Wasserstein distance across feature marginals, \texttt{EvoGuard} avoids expensive $O(n^2)$ raw-sample optimal transport while still separating all three KDD-99 attack regimes ($W_1 \in [5.22, 7.50]$) from normal baseline traffic ($W_1 \in [0.06, 0.15]$) with $1.00$ F1, $0.0$-bucket detection latency, and $100\%$ top-3 feature attribution accuracy. SQL \texttt{GIN} indexes on \texttt{member\_ids} simultaneously identify $\mathcal{M}^{\text{added}}$, $\mathcal{M}^{\text{deleted}}$, and $\mathcal{M}^{\text{retained}}$ inside PostgreSQL.
+
+  \item \textbf{How do you prove mathematically and empirically that \texttt{SIGKILL} recovery loses zero tuples?}
+  In PostgreSQL, each worker micro-batch executes inside a single ACID transaction that inserts its deterministic \texttt{batch\_id} into \texttt{batch\_receipts} (primary key), applies CF updates, and updates \texttt{stream\_checkpoints}. Because \texttt{SIGKILL} interrupts the OS process without allowing cleanup, PostgreSQL's WAL recovery guarantees all-or-nothing atomicity: either all three writes committed before the signal, or none did. Upon respawn ($493.37 \pm 23.67\,\text{ms}$ across 5 trials), replaying from \texttt{stream\_checkpoints} re-attempts any uncommitted batch and skips any committed batch via \texttt{batch\_receipts}, yielding $\text{tuples\_lost\_max}=0$, $\Delta N = 0$, $\|\Delta \mathrm{LS}\|_2 = 0.0$, and $\|\Delta \mathrm{SS}\|_2 = 0.0$.
+
+  \item \textbf{Is \texttt{AcyCluDB} fully reproducible on a standard laptop?}
+  Yes. The entire five-seed \texttt{--scale full} benchmark suite (60,000-step buffer race, 100,000-tuple live PostgreSQL MVCC forensics, 6-workload clustering suite, 96-bucket KDD-99 \texttt{EvoGuard} timeline, and 5 live \texttt{SIGKILL} recovery trials) completes in $36.56\,\text{s}$ via \texttt{make reproduce SCALE=full}, regenerating \texttt{results/sigmod\_eval/summary.json} and all three publication vector PDFs automatically.
+\end{enumerate}
+
+\section{Full Experimental Workload Breakdown}
+\label{sec:workloads}
+
+All numbers below are taken verbatim from \texttt{results/sigmod\_eval/summary.json} (generated \texttt{2026-11-27T06:01:53Z}, \texttt{scale="full"}, \texttt{seeds=[1,2,3,4,5]}, \texttt{postgres\_live=true}, elapsed $36.56\,\text{s}$).
+
+\subsection{Experiment 1: Buffer Showdown ($T=60{,}000$, Capacity $C=32$)}
+
+\begin{table}[h]
+\centering
+\small
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Regime / Policy} & \textbf{Writes} & \textbf{Reads} & \textbf{Thrash} & \textbf{Ext. Cost} & \textbf{Emp. CR} & \textbf{Fallbacks} \\
+\midrule
+\multicolumn{7}{l}{\textit{Normal Bursty (Offline Oracle Cost: $22{,}313.2 \pm 72.66$)}} \\
+LRU              & $20470.8 \pm 47.1$ & $20502.8 \pm 47.1$ & $1881.6 \pm 23.8$ & $27646.78 \pm 63.52$ & $1.2390 \pm 0.0015$ & 0.0 \\
+Static-Partition & $18068.2 \pm 60.1$ & $18100.2 \pm 60.1$ &  $399.6 \pm 22.1$ & $24403.27 \pm 81.11$ & $1.0937 \pm 0.0009$ & 0.0 \\
+HALF             & $18205.6 \pm 37.0$ & $18237.6 \pm 37.0$ &  $523.0 \pm 33.4$ & $24588.76 \pm 49.97$ & $1.1020 \pm 0.0016$ & 0.0 \\
+BUFFEREDHEAD     & $17764.8 \pm 57.3$ & $17796.8 \pm 57.3$ &  $279.0 \pm 28.0$ & $23993.68 \pm 77.31$ & $1.0753 \pm 0.0017$ & 0.0 \\
+\textbf{Learned-HALF} & $\mathbf{17263.8 \pm 62.6}$ & $\mathbf{17295.8 \pm 62.6}$ & $\mathbf{2.2 \pm 2.7}$ & $\mathbf{23317.33 \pm 84.47}$ & $\mathbf{1.0450 \pm 0.0004}$ & 1.0 \\
+\midrule
+\multicolumn{7}{l}{\textit{Adversarial Shift (Offline Oracle Cost: $15{,}639.07 \pm 71.02$)}} \\
+LRU              & $16541.4 \pm 85.1$ & $16573.4 \pm 85.1$ &  $3904.0 \pm 75.2$ & $22342.09 \pm 114.86$ & $1.4286 \pm 0.0061$ & 0.0 \\
+Static-Partition & $24271.0 \pm 53.7$ & $24303.0 \pm 53.7$ & $11277.0 \pm 24.1$ & $32777.05 \pm 72.49$  & $2.0959 \pm 0.0055$ & 0.0 \\
+HALF             & $14139.8 \pm 64.5$ & $14171.8 \pm 64.5$ &  $1851.4 \pm 20.6$ & $19099.93 \pm 87.03$  & $1.2213 \pm 0.0013$ & 0.0 \\
+BUFFEREDHEAD     & $13466.0 \pm 66.1$ & $13498.0 \pm 66.1$ &  $1275.0 \pm 25.2$ & $18190.30 \pm 89.20$  & $1.1631 \pm 0.0020$ & 0.0 \\
+\textbf{Learned-HALF} & $\mathbf{12046.8 \pm 56.4}$ & $\mathbf{12078.8 \pm 56.4}$ & $\mathbf{13.4 \pm 1.2}$ & $\mathbf{16274.38 \pm 76.09}$ & $\mathbf{1.0406 \pm 0.0002}$ & 1.0 \\
+\bottomrule
+\end{tabular}}
+\caption{Complete Experiment~1 buffer showdown metrics across five seeds.}
+\end{table}
+
+\subsection{Experiment 2: Live PostgreSQL MVCC Forensics ($100{,}000$ Tuples, $80$ Buckets)}
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Strategy} & \textbf{WAL (MB)} & \textbf{Dead Tup.} & \textbf{Size (KB)} & \textbf{Tput (pts/s)} & \textbf{Lat. (ms)} & \textbf{Hits / Reads} & \textbf{HOT \%} \\
+\midrule
+In-Place (FF=100)       & $56.79 \pm 1.71$ & $12224.6 \pm 165.3$ & $21650.8 \pm 195.7$ & $14185.7 \pm 340.6$ & $139.28 \pm 5.64$ & $26384.6 / 1591.4$ & $4.4\%$ \\
+In-Place HOT (FF=65)    & $30.66 \pm 0.88$ &  $3393.0 \pm 73.2$  & $16393.6 \pm 312.6$ & $19435.9 \pm 435.9$ &  $80.67 \pm 1.57$ & $17521.2 / 643.0$  & $77.7\%$ \\
+\textbf{Partition-Swap} & $\mathbf{10.79 \pm 0.46}$ & $\mathbf{0.0 \pm 0.0}$ & $\mathbf{7608.4 \pm 78.3}$ & $\mathbf{28770.8 \pm 305.6}$ & $\mathbf{38.59 \pm 2.19}$ & $\mathbf{9609.4 / 148.0}$ & $\mathbf{100.0\%}$ \\
+AutoCompact-Bandit      & $11.42 \pm 0.34$ &    $35.8 \pm 7.2$   &  $8078.8 \pm 122.3$ & $27786.6 \pm 411.4$ &  $46.12 \pm 2.59$ & $10098.0 / 179.8$  & $96.0\%$ \\
+\bottomrule
+\end{tabular}}
+\caption{Complete Experiment~2 live PostgreSQL MVCC compaction forensics. CF conservation error is $0.0$ for all strategies.}
+\end{table}
+
+\subsection{Experiment 3: Clustering Quality \& AutoCompact-Bandit ($3{,}600$ Points/Workload)}
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Workload} & \textbf{No-Comp ARI} & \textbf{Static ARI} & \textbf{Static Red.} & \textbf{Bandit ARI} & \textbf{Bandit Red.} & \textbf{Bandit SSE} & $\Delta$\textbf{ARI} \\
+\midrule
+Separated & $0.9993 \pm 0.0005$ & $0.9993 \pm 0.0005$ & $90.91\%$ & $0.9993 \pm 0.0005$ & $72.73\%$ & $1264.60 \pm 13.25$ & $+0.0000$ \\
+Overlap   & $0.6668 \pm 0.0259$ & $0.5436 \pm 0.0819$ & $88.64\%$ & $\mathbf{0.6309 \pm 0.0243}$ & $60.91\%$ & $3321.54 \pm 64.27$ & $\mathbf{+0.0873}$ \\
+Drift     & $0.9875 \pm 0.0045$ & $0.9875 \pm 0.0045$ & $90.45\%$ & $0.9875 \pm 0.0045$ & $68.18\%$ & $2765.34 \pm 38.00$ & $+0.0000$ \\
+Outliers  & $0.8621 \pm 0.0052$ & $0.8606 \pm 0.0058$ & $80.91\%$ & $\mathbf{0.8641 \pm 0.0053}$ & $68.18\%$ & $8038.31 \pm 488.43$ & $+0.0035$ \\
+Seeds     & $0.9586 \pm 0.0145$ & $0.9629 \pm 0.0091$ & $86.36\%$ & $\mathbf{0.9648 \pm 0.0087}$ & $57.27\%$ & $7327.15 \pm 78.32$ & $+0.0019$ \\
+KDD-99    & $1.0000 \pm 0.0000$ & $1.0000 \pm 0.0000$ & $90.91\%$ & $1.0000 \pm 0.0000$ & $72.73\%$ & $5828.64 \pm 36.31$ & $+0.0000$ \\
+\bottomrule
+\end{tabular}}
+\caption{Complete Experiment~3 clustering quality across six workloads (five-seed mean $\pm$ std).}
+\end{table}
+
+\subsection{Experiment 4: EvoGuard KDD-99 Timeline \& \texttt{SIGKILL} ACID Recovery}
+
+Across 96 buckets ($400$ points/bucket, $38{,}400$ total points), \texttt{EvoGuard} tracks three injected KDD-99 attack waves against a rolling adaptive threshold ($\approx 0.80$):
+\begin{itemize}[noitemsep]
+  \item \textbf{Wave 1 (\texttt{neptune}, Buckets 23--33):} $W_1 \in [7.418, 7.497]$, top-3 attributed features: \texttt{serror\_rate}, \texttt{srv\_serror\_rate}, \texttt{count}.
+  \item \textbf{Wave 2 (\texttt{smurf}, Buckets 52--63):} $W_1 \in [6.945, 7.009]$, top-3 attributed features: \texttt{count}, \texttt{srv\_count}, \texttt{src\_bytes}.
+  \item \textbf{Wave 3 (\texttt{portsweep}, Buckets 76--85):} $W_1 \in [5.217, 5.287]$, top-3 attributed features: \texttt{duration}, \texttt{same\_srv\_rate}, \texttt{count}.
+\end{itemize}
+All normal traffic buckets (0--22, 34--51, 64--75, 86--95) remain well below threshold ($W_1 \in [0.061, 0.153]$), yielding Precision $= 1.00$, Recall $= 1.00$, F1 $= 1.00$, $0.0$-bucket detection latency, and $100\%$ top-3 attribution accuracy (see \texttt{paper/figures/fig\_evoguard\_drift.pdf}). Across 5 live \texttt{SIGKILL} fault-injection trials, recovery completes in $493.37 \pm 23.67\,\text{ms}$ with \texttt{tuples\_lost\_max = 0}, \texttt{delta\_n\_max = 0}, \texttt{delta\_ls\_l2\_max = 0.0}, and \texttt{delta\_ss\_l2\_max = 0.0}.
+
+\section{Turnkey Reproduction Commands}
+
+\begin{verbatim}
+# Linux / WSL
+make confirm
+make reproduce SCALE=full
+make demo                         # Launches Cockpit at http://localhost:8080
+
+# Windows PowerShell
+.\scripts\run_all.ps1 -Task confirm
+.\scripts\run_all.ps1 -Task reproduce -Scale full
+.\scripts\run_all.ps1 -Task demo  # Launches Cockpit at http://localhost:8080
+\end{verbatim}
+
+\end{document}

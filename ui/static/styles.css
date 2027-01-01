@@ -1,0 +1,354 @@
+/* AcyCluDB v2 — Minimalist Modular Systems Observatory */
+
+:root {
+  --bg-0: #09090b;
+  --bg-1: #0e0f13;
+  --bg-2: #14161c;
+  --bg-3: #1b1e26;
+  --line-1: rgba(255, 255, 255, 0.075);
+  --line-2: rgba(255, 255, 255, 0.14);
+  --text-1: #f4f4f5;
+  --text-2: #a1a1aa;
+  --text-3: #71717a;
+  --emerald: #10b981;
+  --sky: #38bdf8;
+  --amber: #f59e0b;
+  --crimson: #f43f5e;
+  --violet: #a78bfa;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-0);
+  color: var(--text-1);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle architectural dot grid on canvas */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
+  z-index: 0;
+}
+
+.app-shell {
+  position: relative;
+  z-index: 1;
+}
+
+/* Top Telemetry Rail */
+.top-rail {
+  background: rgba(9, 9, 11, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line-1);
+}
+
+.control-dock {
+  background: rgba(14, 15, 19, 0.82);
+  border-bottom: 1px solid var(--line-1);
+}
+
+/* Minimalist Select Inputs */
+.obs-select {
+  appearance: none;
+  background-color: var(--bg-2);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  border: 1px solid var(--line-1);
+  color: var(--text-1);
+  border-radius: 6px;
+  padding: 0.3rem 1.75rem 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.obs-select:hover { border-color: var(--line-2); background-color: var(--bg-3); }
+.obs-select:focus { border-color: rgba(255, 255, 255, 0.32); }
+
+/* Segmented Buttons & Transport */
+.seg-group {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-1);
+  border: 1px solid var(--line-1);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.28rem 0.6rem;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+.seg-btn:hover { color: var(--text-1); background: rgba(255, 255, 255, 0.05); }
+.seg-btn.active {
+  background: var(--bg-3);
+  color: var(--text-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Fault Injection Buttons — Subtle Architectural Style */
+.fault-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.32rem 0.68rem;
+  border-radius: 6px;
+  border: 1px solid var(--line-1);
+  background: var(--bg-2);
+  color: var(--text-1);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+.fault-btn:active { transform: translateY(1px); }
+.fault-btn.fault-burst:hover,
+.fault-btn.fault-burst.armed {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+}
+.fault-btn.fault-adv:hover,
+.fault-btn.fault-adv.armed {
+  border-color: rgba(167, 139, 250, 0.55);
+  background: rgba(167, 139, 250, 0.12);
+  color: #c4b5fd;
+}
+.fault-btn.fault-kill {
+  border-color: rgba(244, 63, 94, 0.32);
+  color: #fda4af;
+}
+.fault-btn.fault-kill:hover {
+  border-color: rgba(244, 63, 94, 0.7);
+  background: rgba(244, 63, 94, 0.16);
+  color: #fff1f2;
+}
+
+/* Executive Metric Strip */
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line-1);
+  border: 1px solid var(--line-1);
+  border-radius: 10px;
+  overflow: hidden;
+}
+@media (max-width: 1100px) {
+  .metric-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.metric-cell {
+  background: var(--bg-1);
+  padding: 0.55rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+/* Modular Bento Workspace */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 1200px) {
+  .workspace-grid { grid-template-columns: 1fr; }
+}
+.workspace-grid.single-col {
+  grid-template-columns: 1fr;
+}
+
+/* Modular Panel Card */
+.mod-card {
+  background: var(--bg-1);
+  border: 1px solid var(--line-1);
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: border-color 0.18s ease;
+}
+.mod-card:hover { border-color: var(--line-2); }
+.mod-card.is-hidden { display: none; }
+.mod-card.is-focused {
+  grid-column: 1 / -1;
+}
+
+.mod-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--line-1);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.mod-index {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.66rem;
+  color: var(--text-3);
+  border: 1px solid var(--line-1);
+  border-radius: 4px;
+  padding: 0.08rem 0.34rem;
+  background: var(--bg-2);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+.icon-btn:hover {
+  color: var(--text-1);
+  background: var(--bg-2);
+  border-color: var(--line-1);
+}
+.icon-btn.active {
+  color: var(--sky);
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+.mod-body {
+  padding: 0.8rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  flex: 1;
+}
+
+/* Sub-surface inset box */
+.sub-box {
+  background: var(--bg-0);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+}
+
+/* Sleek Memory Track */
+.mem-track {
+  height: 7px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--bg-2);
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+.mem-seg {
+  height: 100%;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Feeds */
+.feed-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+.feed-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+.feed-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.log-row {
+  background: var(--bg-1);
+  border: 1px solid var(--line-1);
+  border-left-width: 2px;
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+}
+
+/* ACID Crash / Recovery Bar */
+@keyframes pulseRed {
+  0%, 100% { border-color: rgba(244, 63, 94, 0.85); }
+  50% { border-color: rgba(244, 63, 94, 0.3); }
+}
+.acid-crashed {
+  background: rgba(159, 18, 57, 0.26);
+  border: 1px solid rgba(244, 63, 94, 0.75);
+  color: #fecdd3;
+  animation: pulseRed 0.9s infinite;
+}
+.acid-recovered {
+  background: rgba(6, 78, 59, 0.26);
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  color: #a7f3d0;
+}
+
+/* Range Sliders */
+input[type="range"].obs-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg-3);
+  outline: none;
+}
+input[type="range"].obs-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-1);
+  border: 2px solid var(--bg-0);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+}
+
+/* Keyboard hint badge */
+.kbd {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.62rem;
+  color: var(--text-3);
+  background: var(--bg-2);
+  border: 1px solid var(--line-1);
+  border-radius: 4px;
+  padding: 0.04rem 0.28rem;
+}
+
+/* Focus mode enlarges charts cleanly */
+.mod-card.is-focused .chart-tall { height: 390px !important; }
+.mod-card.is-focused .chart-scatter { height: 340px !important; }
+.mod-card.is-focused .chart-mid { height: 280px !important; }
+.mod-card.is-focused .feed-tall { height: 270px !important; }

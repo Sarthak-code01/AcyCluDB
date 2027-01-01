@@ -1,0 +1,43 @@
+# Environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+build/
+dist/
+*.egg-info/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+
+# Runtime artifacts, logs, backups & DB files
+results/
+*.db
+*.sqlite*
+*.log
+*.bak
+*.phase1.bak
+
+# LaTeX build artifacts
+*.aux
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.bbl
+*.blg
+
+# Intermediary build/patch/debug/staging files in root
+/apply_phase*.py
+/patch_*.py
+/stage_phase*.py
+/debug_eval.py
+/confirm-error.txt
+/confirm-live.txt
+/sigmod-debug.txt
+/STATE_CHECKPOINT.md
+/project-implementation-guide.pdf

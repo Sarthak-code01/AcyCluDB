@@ -44,3 +44,10 @@ Zero-build-step dark-mode UI (FastAPI + WebSockets + Tailwind CDN + Apache EChar
 - **`[Inject 10x Traffic Burst]`** — triggers a live transient burst flood.
 - **`[Inject Adversarial Shift]`** — shifts working-set keys to exercise the `Learned-HALF` safe fallback guardrail live.
 - **`[SIGKILL Engine & Recover]`** — genuinely terminates `ui/worker_proc.py` via POSIX `SIGKILL` / Windows `TerminateProcess`, displays `ENGINE CRASHED`, then respawns from `stream_checkpoints` with live green verification: `ACID RECOVERY VERIFIED: 0 TUPLES LOST | ΔN = 0, ΔLS = 0.000000`.
+
+---
+
+## Contributors
+
+- **Sarthak Keshaowar** ([@Sarthak-code01](https://github.com/Sarthak-code01))
+- **Harshit Sahu** ([@Harshit-S1](https://github.com/Harshit-S1))
